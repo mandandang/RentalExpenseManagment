@@ -20,8 +20,11 @@ import {
   initialLandlordExpenses
 } from './data/initialData';
 import { Apartment, Tenant, Bill, BillSplitShare, BankAccount, BankTransaction, LandlordExpense } from './types';
+import type { User as FirebaseUser } from 'firebase/auth';
 import { LandlordUser } from './types/auth';
 import { LoginScreen } from './components/LoginScreen';
+import { cacheKey, claimLegacyCache } from './utils/portfolioCache';
+import { logoutLandlord, subscribeToAuth } from './firebase';
 import { matchTransaction } from './utils/reconciliationEngine';
 import { advanceDueDate } from './components/LandlordExpensesSection';
 import {
@@ -55,40 +58,36 @@ function getStoredData<T>(key: string, fallback: T): T {
   }
 }
 
-export default function App() {
+interface LandlordPortalProps {
+  currentUser: LandlordUser;
+  onLogout: () => void;
+}
+
+/** The portal itself. Rendered only after Firebase has confirmed who is signed in. */
+function LandlordPortal({ currentUser, onLogout }: LandlordPortalProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'apartments' | 'bills' | 'banks' | 'reconciliation'>('overview');
   
-  // Landlord Authentication State (Session remembered in localStorage)
-  const [currentUser, setCurrentUser] = useState<LandlordUser | null>(() => {
-    try {
-      const saved = localStorage.getItem('rentreconcile_landlord_session');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
   // Application State — Initialized from localStorage cache so data is NEVER lost on reload
   const [apartments, setApartments] = useState<Apartment[]>(() => 
-    getStoredData('rentreconcile_apartments', initialApartments)
+    getStoredData(cacheKey(currentUser.id, 'apartments'), initialApartments)
   );
   const [tenants, setTenants] = useState<Tenant[]>(() => 
-    getStoredData('rentreconcile_tenants', initialTenants)
+    getStoredData(cacheKey(currentUser.id, 'tenants'), initialTenants)
   );
   const [bills, setBills] = useState<Bill[]>(() => 
-    getStoredData('rentreconcile_bills', initialBills)
+    getStoredData(cacheKey(currentUser.id, 'bills'), initialBills)
   );
   const [shares, setShares] = useState<BillSplitShare[]>(() => 
-    getStoredData('rentreconcile_shares', initialBillShares)
+    getStoredData(cacheKey(currentUser.id, 'shares'), initialBillShares)
   );
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>(() => 
-    getStoredData('rentreconcile_bank_accounts', initialBankAccounts)
+    getStoredData(cacheKey(currentUser.id, 'bank_accounts'), initialBankAccounts)
   );
   const [transactions, setTransactions] = useState<BankTransaction[]>(() => 
-    getStoredData('rentreconcile_transactions', initialTransactions)
+    getStoredData(cacheKey(currentUser.id, 'transactions'), initialTransactions)
   );
   const [landlordExpenses, setLandlordExpenses] = useState<LandlordExpense[]>(() => 
-    getStoredData('rentreconcile_expenses', initialLandlordExpenses)
+    getStoredData(cacheKey(currentUser.id, 'expenses'), initialLandlordExpenses)
   );
 
   // Modals
@@ -113,7 +112,7 @@ export default function App() {
   // Immediate synchronous persistence to browser localStorage whenever any state changes
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_apartments', JSON.stringify(apartments));
+      localStorage.setItem(cacheKey(currentUser.id, 'apartments'), JSON.stringify(apartments));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -121,7 +120,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_tenants', JSON.stringify(tenants));
+      localStorage.setItem(cacheKey(currentUser.id, 'tenants'), JSON.stringify(tenants));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -129,7 +128,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_bills', JSON.stringify(bills));
+      localStorage.setItem(cacheKey(currentUser.id, 'bills'), JSON.stringify(bills));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -137,7 +136,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_shares', JSON.stringify(shares));
+      localStorage.setItem(cacheKey(currentUser.id, 'shares'), JSON.stringify(shares));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -145,7 +144,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_bank_accounts', JSON.stringify(bankAccounts));
+      localStorage.setItem(cacheKey(currentUser.id, 'bank_accounts'), JSON.stringify(bankAccounts));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -153,7 +152,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_expenses', JSON.stringify(landlordExpenses));
+      localStorage.setItem(cacheKey(currentUser.id, 'expenses'), JSON.stringify(landlordExpenses));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -161,7 +160,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rentreconcile_transactions', JSON.stringify(transactions));
+      localStorage.setItem(cacheKey(currentUser.id, 'transactions'), JSON.stringify(transactions));
     } catch (e) {
       console.warn('LocalStorage save error:', e);
     }
@@ -216,35 +215,16 @@ export default function App() {
     };
   }, []);
 
-  // Landlord Auth Handlers
-  const handleLoginSuccess = (user: LandlordUser) => {
-    setCurrentUser(user);
-    try {
-      localStorage.setItem('rentreconcile_landlord_session', JSON.stringify(user));
-    } catch (e) {
-      console.error('Failed to persist session', e);
-    }
-    // Sync profile to Firestore
-    saveLandlordProfile(user.id, {
-      uid: user.id,
-      email: user.email,
-      displayName: user.name,
-      photoURL: user.avatarUrl,
-      provider: user.provider,
+  // Record the landlord's profile after sign-in
+  useEffect(() => {
+    saveLandlordProfile(currentUser.id, {
+      uid: currentUser.id,
+      email: currentUser.email,
+      displayName: currentUser.name,
+      photoURL: currentUser.avatarUrl,
+      provider: currentUser.provider,
     }).catch(console.warn);
-
-    showToast(`Welcome back, ${user.name}! Connected to Google Cloud Firestore.`);
-  };
-
-  const handleLogout = () => {
-    setCurrentUser(null);
-    try {
-      localStorage.removeItem('rentreconcile_landlord_session');
-    } catch (e) {
-      console.error('Failed to clear session', e);
-    }
-    showToast('Landlord session locked. All financial and tenant details are now shielded.');
-  };
+  }, [currentUser]);
 
   // Manual Full Cloud Sync Handler
   const handleForceSync = async () => {
@@ -846,11 +826,6 @@ export default function App() {
   const pendingReviewCount = transactions.filter((t) => t.reconciliationStatus === 'unmatched').length;
   const pendingWhatsAppCount = shares.filter((s) => s.status === 'pending' && !s.whatsappSentAt).length;
 
-  // LANDLORD PRIVACY SHIELD:
-  if (!currentUser) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} defaultEmail="mandanahashemi74@gmail.com" />;
-  }
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       {/* Toast Notification Banner */}
@@ -872,7 +847,7 @@ export default function App() {
         pendingReviewCount={pendingReviewCount}
         pendingWhatsAppCount={pendingWhatsAppCount}
         currentUser={currentUser}
-        onLogout={handleLogout}
+        onLogout={onLogout}
       />
 
       {/* Main Viewport Content */}
@@ -1010,5 +985,47 @@ export default function App() {
         onForceSync={handleForceSync}
       />
     </div>
+  );
+}
+
+function toLandlordUser(user: FirebaseUser): LandlordUser {
+  const providerId = user.providerData[0]?.providerId;
+  const provider = providerId === 'facebook.com' ? 'meta' : providerId === 'apple.com' ? 'apple' : 'google';
+  return {
+    id: user.uid,
+    name: user.displayName || user.email || 'Landlord',
+    email: user.email || '',
+    avatarUrl: user.photoURL || '',
+    provider,
+    role: 'owner',
+    lastLoginAt: new Date().toISOString(),
+  };
+}
+
+export default function App() {
+  // undefined while Firebase is still checking for a saved session
+  const [currentUser, setCurrentUser] = useState<LandlordUser | null | undefined>(undefined);
+
+  useEffect(
+    () =>
+      subscribeToAuth((user) => {
+        if (user) claimLegacyCache(user.uid);
+        setCurrentUser(user ? toLandlordUser(user) : null);
+      }),
+    []
+  );
+
+  if (currentUser === undefined) {
+    return <div className="min-h-screen bg-slate-900" aria-busy="true" />;
+  }
+  if (currentUser === null) {
+    return <LoginScreen />;
+  }
+  return (
+    <LandlordPortal
+      key={currentUser.id}
+      currentUser={currentUser}
+      onLogout={() => logoutLandlord().catch(console.error)}
+    />
   );
 }

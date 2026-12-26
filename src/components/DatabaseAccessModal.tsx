@@ -156,7 +156,7 @@ export const DatabaseAccessModal: React.FC<DatabaseAccessModalProps> = ({
               <span>How your data is secured in Firestore</span>
             </div>
             <p className="text-slate-600 text-[11px] leading-relaxed">
-              Data is stored directly in primary root collections (<code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/apartments</code>, <code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/tenants</code>, <code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/bills</code>, <code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/bankAccounts</code>, <code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/transactions</code>) so you can view, inspect, edit, or export every single record directly in the Firebase Console!
+              Your records are stored in a private area (<code className="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">/landlords/your-id</code>). The database rules allow only your signed-in account to read or change them.
             </p>
           </div>
 

@@ -6,7 +6,7 @@ import {
   deleteDoc, 
   onSnapshot 
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { 
   Apartment, 
   Tenant, 
@@ -18,10 +18,19 @@ import {
 } from '../types';
 
 /**
- * Service to sync landlord records directly to top-level Firestore collections:
- * /apartments, /tenants, /bills, /billShares, /bankAccounts, /expenses, /transactions
- * This gives immediate visibility and direct editing capabilities in the Firebase Console.
+ * Stores each landlord's records under /landlords/{uid}/{collection}.
+ * firestore.rules allows only that signed-in landlord to read or write them.
  */
+function requireOwnerId(): string {
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) {
+    throw new Error('Sign in is required to access landlord records.');
+  }
+  return user.uid;
+}
+
+const ownerCollection = (name: string) => collection(db, 'landlords', requireOwnerId(), name);
+const ownerDoc = (name: string, id: string) => doc(db, 'landlords', requireOwnerId(), name, id);
 
 // -------------------------------------------------------------
 // LANDLORD PROFILE
@@ -50,7 +59,7 @@ export async function saveLandlordProfile(landlordId: string, data: {
 export async function saveApartmentToFirestore(apt: Apartment): Promise<void> {
   const path = `apartments/${apt.id}`;
   try {
-    await setDoc(doc(db, 'apartments', apt.id), apt);
+    await setDoc(ownerDoc('apartments', apt.id), apt);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -59,7 +68,7 @@ export async function saveApartmentToFirestore(apt: Apartment): Promise<void> {
 export async function deleteApartmentFromFirestore(apartmentId: string): Promise<void> {
   const path = `apartments/${apartmentId}`;
   try {
-    await deleteDoc(doc(db, 'apartments', apartmentId));
+    await deleteDoc(ownerDoc('apartments', apartmentId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -68,7 +77,7 @@ export async function deleteApartmentFromFirestore(apartmentId: string): Promise
 export async function fetchApartmentsFromFirestore(): Promise<Apartment[]> {
   const path = 'apartments';
   try {
-    const snap = await getDocs(collection(db, 'apartments'));
+    const snap = await getDocs(ownerCollection('apartments'));
     const items: Apartment[] = [];
     snap.forEach((d) => items.push(d.data() as Apartment));
     return items;
@@ -83,7 +92,7 @@ export async function fetchApartmentsFromFirestore(): Promise<Apartment[]> {
 export async function saveTenantToFirestore(tenant: Tenant): Promise<void> {
   const path = `tenants/${tenant.id}`;
   try {
-    await setDoc(doc(db, 'tenants', tenant.id), tenant);
+    await setDoc(ownerDoc('tenants', tenant.id), tenant);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -92,7 +101,7 @@ export async function saveTenantToFirestore(tenant: Tenant): Promise<void> {
 export async function deleteTenantFromFirestore(tenantId: string): Promise<void> {
   const path = `tenants/${tenantId}`;
   try {
-    await deleteDoc(doc(db, 'tenants', tenantId));
+    await deleteDoc(ownerDoc('tenants', tenantId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -101,7 +110,7 @@ export async function deleteTenantFromFirestore(tenantId: string): Promise<void>
 export async function fetchTenantsFromFirestore(): Promise<Tenant[]> {
   const path = 'tenants';
   try {
-    const snap = await getDocs(collection(db, 'tenants'));
+    const snap = await getDocs(ownerCollection('tenants'));
     const items: Tenant[] = [];
     snap.forEach((d) => items.push(d.data() as Tenant));
     return items;
@@ -116,7 +125,7 @@ export async function fetchTenantsFromFirestore(): Promise<Tenant[]> {
 export async function syncBankAccountToFirestore(account: BankAccount): Promise<void> {
   const path = `bankAccounts/${account.id}`;
   try {
-    await setDoc(doc(db, 'bankAccounts', account.id), {
+    await setDoc(ownerDoc('bankAccounts', account.id), {
       ...account,
       updatedAt: new Date().toISOString()
     });
@@ -128,7 +137,7 @@ export async function syncBankAccountToFirestore(account: BankAccount): Promise<
 export async function deleteBankAccountFromFirestore(accountId: string): Promise<void> {
   const path = `bankAccounts/${accountId}`;
   try {
-    await deleteDoc(doc(db, 'bankAccounts', accountId));
+    await deleteDoc(ownerDoc('bankAccounts', accountId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -137,7 +146,7 @@ export async function deleteBankAccountFromFirestore(accountId: string): Promise
 export async function fetchBankAccountsFromFirestore(): Promise<BankAccount[]> {
   const path = 'bankAccounts';
   try {
-    const snap = await getDocs(collection(db, 'bankAccounts'));
+    const snap = await getDocs(ownerCollection('bankAccounts'));
     const items: BankAccount[] = [];
     snap.forEach((d) => items.push(d.data() as BankAccount));
     return items;
@@ -152,7 +161,7 @@ export async function fetchBankAccountsFromFirestore(): Promise<BankAccount[]> {
 export async function saveBillToFirestore(bill: Bill): Promise<void> {
   const path = `bills/${bill.id}`;
   try {
-    await setDoc(doc(db, 'bills', bill.id), bill);
+    await setDoc(ownerDoc('bills', bill.id), bill);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -161,7 +170,7 @@ export async function saveBillToFirestore(bill: Bill): Promise<void> {
 export async function deleteBillFromFirestore(billId: string): Promise<void> {
   const path = `bills/${billId}`;
   try {
-    await deleteDoc(doc(db, 'bills', billId));
+    await deleteDoc(ownerDoc('bills', billId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -170,7 +179,7 @@ export async function deleteBillFromFirestore(billId: string): Promise<void> {
 export async function fetchBillsFromFirestore(): Promise<Bill[]> {
   const path = 'bills';
   try {
-    const snap = await getDocs(collection(db, 'bills'));
+    const snap = await getDocs(ownerCollection('bills'));
     const items: Bill[] = [];
     snap.forEach((d) => items.push(d.data() as Bill));
     return items;
@@ -182,7 +191,7 @@ export async function fetchBillsFromFirestore(): Promise<Bill[]> {
 export async function saveBillShareToFirestore(share: BillSplitShare): Promise<void> {
   const path = `billShares/${share.id}`;
   try {
-    await setDoc(doc(db, 'billShares', share.id), share);
+    await setDoc(ownerDoc('billShares', share.id), share);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -191,7 +200,7 @@ export async function saveBillShareToFirestore(share: BillSplitShare): Promise<v
 export async function fetchBillSharesFromFirestore(): Promise<BillSplitShare[]> {
   const path = 'billShares';
   try {
-    const snap = await getDocs(collection(db, 'billShares'));
+    const snap = await getDocs(ownerCollection('billShares'));
     const items: BillSplitShare[] = [];
     snap.forEach((d) => items.push(d.data() as BillSplitShare));
     return items;
@@ -206,7 +215,7 @@ export async function fetchBillSharesFromFirestore(): Promise<BillSplitShare[]> 
 export async function saveExpenseToFirestore(exp: LandlordExpense): Promise<void> {
   const path = `expenses/${exp.id}`;
   try {
-    await setDoc(doc(db, 'expenses', exp.id), exp);
+    await setDoc(ownerDoc('expenses', exp.id), exp);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -215,7 +224,7 @@ export async function saveExpenseToFirestore(exp: LandlordExpense): Promise<void
 export async function deleteExpenseFromFirestore(expenseId: string): Promise<void> {
   const path = `expenses/${expenseId}`;
   try {
-    await deleteDoc(doc(db, 'expenses', expenseId));
+    await deleteDoc(ownerDoc('expenses', expenseId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -224,7 +233,7 @@ export async function deleteExpenseFromFirestore(expenseId: string): Promise<voi
 export async function fetchExpensesFromFirestore(): Promise<LandlordExpense[]> {
   const path = 'expenses';
   try {
-    const snap = await getDocs(collection(db, 'expenses'));
+    const snap = await getDocs(ownerCollection('expenses'));
     const items: LandlordExpense[] = [];
     snap.forEach((d) => items.push(d.data() as LandlordExpense));
     return items;
@@ -239,7 +248,7 @@ export async function fetchExpensesFromFirestore(): Promise<LandlordExpense[]> {
 export async function saveTransactionToFirestore(tx: BankTransaction): Promise<void> {
   const path = `transactions/${tx.id}`;
   try {
-    await setDoc(doc(db, 'transactions', tx.id), tx);
+    await setDoc(ownerDoc('transactions', tx.id), tx);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -248,7 +257,7 @@ export async function saveTransactionToFirestore(tx: BankTransaction): Promise<v
 export async function fetchTransactionsFromFirestore(): Promise<BankTransaction[]> {
   const path = 'transactions';
   try {
-    const snap = await getDocs(collection(db, 'transactions'));
+    const snap = await getDocs(ownerCollection('transactions'));
     const items: BankTransaction[] = [];
     snap.forEach((d) => items.push(d.data() as BankTransaction));
     return items;
@@ -282,7 +291,9 @@ export async function syncInitialPortfolioIfEmpty(
   transactions: BankTransaction[];
 }> {
   try {
+    const ownerId = requireOwnerId();
     const existingApts = await fetchApartmentsFromFirestore();
+    if (auth.currentUser?.uid !== ownerId) return defaults; // Account changed while loading
     if (existingApts && existingApts.length > 0) {
       // Cloud database already populated, pull all documents
       const [tenants, bankAccounts, bills, shares, expenses, transactions] = await Promise.all([
@@ -305,7 +316,7 @@ export async function syncInitialPortfolioIfEmpty(
       };
     } else {
       // Database is empty in Firebase Console! Seed all current records to Firestore right now
-      console.log('Seeding initial records to top-level Firestore collections...');
+      console.log('Seeding initial records to the landlord Firestore area...');
       await Promise.all([
         ...defaults.apartments.map((a) => saveApartmentToFirestore(a)),
         ...defaults.tenants.map((t) => saveTenantToFirestore(t)),
@@ -323,7 +334,7 @@ export async function syncInitialPortfolioIfEmpty(
   }
 }
 
-// Force upload everything to Firestore top-level collections
+// Force upload everything to the landlord's Firestore area
 export async function forceUploadAllToFirestore(data: {
   apartments: Apartment[];
   tenants: Tenant[];

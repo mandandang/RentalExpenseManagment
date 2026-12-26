@@ -2,42 +2,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Top-level collections for direct visibility and access in Firebase Console
-    match /apartments/{apartmentId} {
-      allow read, write: if true;
-    }
-
-    match /tenants/{tenantId} {
-      allow read, write: if true;
-    }
-
-    match /bills/{billId} {
-      allow read, write: if true;
-    }
-
-    match /billShares/{shareId} {
-      allow read, write: if true;
-    }
-
-    match /bankAccounts/{accountId} {
-      allow read, write: if true;
-    }
-
-    match /expenses/{expenseId} {
-      allow read, write: if true;
-    }
-
-    match /transactions/{transactionId} {
-      allow read, write: if true;
+    // Each landlord can reach only their own area: /landlords/{uid}/...
+    // Anonymous sessions are refused. Every path not matched here is denied.
+    function isOwner(landlordId) {
+      return request.auth != null
+        && request.auth.uid == landlordId
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     match /landlords/{landlordId} {
-      allow read, write: if true;
-    }
+      allow read, write: if isOwner(landlordId);
 
-    // Default deny for unspecified paths
-    match /{document=**} {
-      allow read, write: if false;
+      match /{collectionName}/{documentId} {
+        allow read, write: if isOwner(landlordId)
+          && collectionName in ['apartments', 'tenants', 'bills', 'billShares',
+                                'bankAccounts', 'expenses', 'transactions'];
+      }
     }
   }
 }

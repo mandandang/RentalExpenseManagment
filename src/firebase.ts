@@ -5,7 +5,6 @@ import {
   GoogleAuthProvider, 
   FacebookAuthProvider, 
   OAuthProvider,
-  signInAnonymously,
   signOut as fbSignOut,
   onAuthStateChanged,
   User as FirebaseUser
@@ -111,15 +110,18 @@ export async function loginWithApple(): Promise<FirebaseUser> {
   return result.user;
 }
 
-export async function loginAnonymously(): Promise<FirebaseUser> {
-  const result = await signInAnonymously(auth);
-  return result.user;
-}
-
 export async function logoutLandlord(): Promise<void> {
   await fbSignOut(auth);
 }
 
+/** Reports the signed-in landlord. Anonymous sessions left by older versions are signed out. */
 export function subscribeToAuth(callback: (user: FirebaseUser | null) => void) {
-  return onAuthStateChanged(auth, callback);
+  return onAuthStateChanged(auth, (user) => {
+    if (user?.isAnonymous) {
+      callback(null);
+      fbSignOut(auth).catch(console.warn);
+      return;
+    }
+    callback(user);
+  });
 }

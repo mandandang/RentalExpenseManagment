@@ -3,7 +3,7 @@ export interface LandlordUser {
   name: string;
   email: string;
   avatarUrl?: string;
-  provider: 'google' | 'meta' | 'apple' | 'passcode';
+  provider: 'google' | 'meta' | 'apple';
   role: 'owner' | 'manager';
   lastLoginAt: string;
 }

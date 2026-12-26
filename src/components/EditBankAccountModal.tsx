@@ -34,7 +34,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
     account ? account.institutionName : 'Revolut'
   );
   const [accountName, setAccountName] = useState<string>(
-    account ? account.accountName : 'Mandana Hashemi (Rental Account)'
+    account ? account.accountName : ''
   );
   const [iban, setIban] = useState<string>(
     account ? account.iban : 'NL91 INGB 0417 8829 10'
@@ -48,7 +48,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   const [balance, setBalance] = useState<string>(
     account ? account.balance.toString() : '5000.00'
   );
-  const [revtag, setRevtag] = useState<string>('@mandana_landlord');
+  const [revtag, setRevtag] = useState<string>('');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   // Auto-fill typical BIC when switching institution
@@ -201,7 +201,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
               type="text"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
-              placeholder="e.g. Mandana Hashemi (Primary Rent Account)"
+              placeholder="e.g. Jane Doe (Primary Rent Account)"
               className={`w-full px-3 py-2 bg-white border rounded-lg text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 ${
                 errors.accountName ? 'border-rose-400' : 'border-slate-300'
               }`}
@@ -300,7 +300,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                 type="text"
                 value={revtag}
                 onChange={(e) => setRevtag(e.target.value)}
-                placeholder="@mandana_rent"
+                placeholder="@your_revtag"
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
               />
             </div>

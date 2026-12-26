@@ -25,7 +25,6 @@ export const PhoneInstallModal: React.FC<PhoneInstallModalProps> = ({ onClose })
   const devAppUrl = 'https://ais-dev-iyih6q2ydneqgisa3vauaq-957350472957.europe-west2.run.app';
   const [selectedUrlType, setSelectedUrlType] = useState<'custom' | 'cloudrun' | 'dev'>('custom');
   const appUrl = selectedUrlType === 'custom' ? sharedAppUrl : (selectedUrlType === 'cloudrun' ? cloudRunUrl : devAppUrl);
-  const userEmail = 'mandanahashemi74@gmail.com';
 
   const handleCopy = () => {
     navigator.clipboard.writeText(appUrl);
@@ -136,7 +135,7 @@ export const PhoneInstallModal: React.FC<PhoneInstallModalProps> = ({ onClose })
               </button>
 
               <a
-                href={`mailto:${userEmail}?subject=RentReconcile EU - Mobile Link&body=Here is your direct link to open and install RentReconcile on your iPhone:%0D%0A%0D%0A${appUrl}%0D%0A%0D%0AInstructions:%0D%0A1. Open the link in Safari%0D%0A2. Tap the Share button%0D%0A3. Tap 'Add to Home Screen'`}
+                href={`mailto:?subject=RentReconcile EU - Mobile Link&body=Here is your direct link to open and install RentReconcile on your iPhone:%0D%0A%0D%0A${appUrl}%0D%0A%0D%0AInstructions:%0D%0A1. Open the link in Safari%0D%0A2. Tap the Share button%0D%0A3. Tap 'Add to Home Screen'`}
                 className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-medium flex items-center gap-1.5 transition-colors"
               >
                 <Mail className="w-3.5 h-3.5 text-blue-600" />
@@ -237,7 +236,7 @@ export const PhoneInstallModal: React.FC<PhoneInstallModalProps> = ({ onClose })
             <li className="flex items-center gap-2">
               <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>
-                <strong>Sign in with Apple (Face ID):</strong> Fast, secure biometric landlord login with Apple ID, Google, or your 4-digit PIN.
+                <strong>Sign in with Apple (Face ID):</strong> Fast, secure biometric landlord login with Apple ID, Google, or Meta.
               </span>
             </li>
             <li className="flex items-center gap-2">
