@@ -236,7 +236,7 @@ export const PhoneInstallModal: React.FC<PhoneInstallModalProps> = ({ onClose })
             <li className="flex items-center gap-2">
               <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>
-                <strong>Sign in with Apple (Face ID):</strong> Fast, secure biometric landlord login with Apple ID, Google, or Meta.
+                <strong>Sign in with Google:</strong> Log in with your Google account to open your own private records.
               </span>
             </li>
             <li className="flex items-center gap-2">
